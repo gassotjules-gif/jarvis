@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S — Système RH</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --cyan: #00f5ff; --pink: #ff2d78; --purple: #9d00ff;
+    --dark-bg: #04060f; --card-bg: rgba(0,20,40,0.7);
+    --text-main: #e0f7ff; --text-dim: #5a8fa0;
+  }
+  body { background: var(--dark-bg); font-family: 'Rajdhani', sans-serif; color: var(--text-main); min-height: 100vh; overflow-x: hidden; }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 20% 30%, rgba(0,100,200,0.08) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 60% at 80% 70%, rgba(157,0,255,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 50% 50%, rgba(0,245,255,0.04) 0%, transparent 70%);
+    pointer-events: none; z-index: 0; animation: bgPulse 8s ease-in-out infinite alternate;
+  }
+  body::after {
+    content: ''; position: fixed; inset: 0;
+    background-image: linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px; pointer-events: none; z-index: 0;
+  }
+  @keyframes bgPulse { 0%{opacity:0.6} 100%{opacity:1} }
+  @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+  @keyframes scanMove { 0%,100%{opacity:0.3;transform:scaleX(0.3)} 50%{opacity:1;transform:scaleX(1)} }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* LOGIN */
+  #loginScreen { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: var(--dark-bg); }
+  .login-orb-wrapper { position: relative; display: flex; align-items: center; justify-content: center; width: 520px; }
+  .ring { position: absolute; border-radius: 50%; border: 1px solid transparent; animation: spin linear infinite; }
+  .ring-1 { width: 420px; height: 420px; border-color: rgba(0,245,255,0.2) rgba(0,245,255,0.05) rgba(0,245,255,0.2) rgba(0,245,255,0.05); animation-duration: 12s; }
+  .ring-2 { width: 360px; height: 360px; border-color: rgba(255,45,120,0.2) rgba(255,45,120,0.05) rgba(255,45,120,0.2) rgba(255,45,120,0.05); animation-duration: 8s; animation-direction: reverse; }
+  .ring-3 { width: 480px; height: 480px; border-color: rgba(157,0,255,0.15) transparent rgba(157,0,255,0.15) transparent; animation-duration: 20s; }
+  .ring-dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); top: -3px; left: 50%; transform: translateX(-50%); }
+  .login-card {
+    position: relative; background: rgba(4,10,25,0.92); border: 1px solid rgba(0,245,255,0.25);
+    border-radius: 4px; padding: 48px 40px; width: 340px; text-align: center;
+    box-shadow: 0 0 60px rgba(0,245,255,0.08), inset 0 0 40px rgba(0,245,255,0.03);
+  }
+  .login-card::before, .login-card::after { content: ''; position: absolute; width: 20px; height: 20px; border-color: var(--cyan); border-style: solid; }
+  .login-card::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .login-card::after  { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+  .login-logo { font-family: 'Orbitron', monospace; font-size: 22px; font-weight: 900; letter-spacing: 4px; color: var(--cyan); text-shadow: 0 0 20px rgba(0,245,255,0.6); margin-bottom: 4px; }
+  .login-sub { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--text-dim); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 36px; }
+  .scan-line { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, var(--cyan), transparent); margin-bottom: 32px; animation: scanMove 3s ease-in-out infinite; }
+  .field-label { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--cyan); letter-spacing: 2px; text-align: left; margin-bottom: 6px; display: block; }
+  .field-group { margin-bottom: 20px; }
+  .jarvis-input { width: 100%; background: rgba(0,245,255,0.04); border: 1px solid rgba(0,245,255,0.2); border-bottom: 1px solid rgba(0,245,255,0.5); color: var(--cyan); font-family: 'Share Tech Mono', monospace; font-size: 14px; padding: 10px 14px; outline: none; border-radius: 2px; transition: all 0.3s; letter-spacing: 1px; }
+  .jarvis-input:focus { border-color: var(--cyan); box-shadow: 0 0 15px rgba(0,245,255,0.15); background: rgba(0,245,255,0.07); }
+  #loginError { color: var(--pink); font-family: 'Share Tech Mono', monospace; font-size: 11px; margin-bottom: 16px; letter-spacing: 1px; display: none; text-shadow: 0 0 8px var(--pink); }
+  .btn-login { width: 100%; background: transparent; border: 1px solid var(--cyan); color: var(--cyan); font-family: 'Orbitron', monospace; font-size: 12px; font-weight: 700; letter-spacing: 4px; padding: 14px; cursor: pointer; text-transform: uppercase; transition: all 0.3s; position: relative; overflow: hidden; }
+  .btn-login:hover { background: rgba(0,245,255,0.1); box-shadow: 0 0 20px rgba(0,245,255,0.3); }
+
+  /* MAIN APP */
+  #mainApp { display: none; position: relative; z-index: 1; min-height: 100vh; }
+  .app-header { position: sticky; top: 0; z-index: 50; background: rgba(4,6,15,0.9); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(0,245,255,0.15); padding: 0 24px; height: 60px; display: flex; align-items: center; justify-content: space-between; }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .app-logo { font-family: 'Orbitron', monospace; font-size: 16px; font-weight: 900; letter-spacing: 3px; color: var(--cyan); text-shadow: 0 0 15px rgba(0,245,255,0.5); }
+  .header-badge { font-family: 'Share Tech Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--text-dim); background: rgba(0,245,255,0.05); border: 1px solid rgba(0,245,255,0.1); padding: 3px 10px; }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .operator-tag { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--text-dim); letter-spacing: 1px; }
+  .operator-tag span { color: var(--cyan); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #00ff9d; box-shadow: 0 0 8px #00ff9d; animation: pulse 2s ease-in-out infinite; }
+  .app-nav { background: rgba(4,8,20,0.6); border-bottom: 1px solid rgba(0,245,255,0.08); padding: 0 24px; display: flex; gap: 4px; overflow-x: auto; }
+  .nav-btn { font-family: 'Orbitron', monospace; font-size: 10px; font-weight: 500; letter-spacing: 2px; color: var(--text-dim); background: transparent; border: none; padding: 14px 16px; cursor: pointer; text-transform: uppercase; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap; }
+  .nav-btn:hover { color: var(--cyan); }
+  .nav-btn.active { color: var(--cyan); border-bottom-color: var(--cyan); text-shadow: 0 0 10px rgba(0,245,255,0.5); }
+  .app-content { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+  /* STATS */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+  .stat-card { background: var(--card-bg); border: 1px solid rgba(0,245,255,0.1); padding: 16px 20px; position: relative; overflow: hidden; }
+  .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .stat-card.c1::before { background: linear-gradient(90deg, var(--cyan), transparent); }
+  .stat-card.c2::before { background: linear-gradient(90deg, var(--pink), transparent); }
+  .stat-card.c3::before { background: linear-gradient(90deg, #00ff9d, transparent); }
+  .stat-card.c4::before { background: linear-gradient(90deg, var(--purple), transparent); }
+  .stat-label { font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 6px; }
+  .stat-value { font-family: 'Orbitron', monospace; font-size: 26px; font-weight: 700; color: var(--cyan); }
+  .stat-card.c2 .stat-value { color: var(--pink); }
+  .stat-card.c3 .stat-value { color: #00ff9d; }
+  .stat-card.c4 .stat-value { color: var(--purple); }
+
+  /* SECTION */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-title { font-family: 'Orbitron', monospace; font-size: 12px; font-weight: 700; letter-spacing: 3px; color: var(--cyan); text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
+  .section-title::before { content: ''; display: inline-block; width: 3px; height: 16px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+  /* BUTTONS */
+  .btn-primary { background: transparent; border: 1px solid var(--cyan); color: var(--cyan); font-family: 'Orbitron', monospace; font-size: 10px; font-weight: 700; letter-spacing: 3px; padding: 10px 20px; cursor: pointer; text-transform: uppercase; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary:hover { background: rgba(0,245,255,0.1); box-shadow: 0 0 15px rgba(0,245,255,0.2); }
+  .btn-sm { font-size: 9px; padding: 7px 14px; letter-spacing: 2px; }
+  .btn-danger { border-color: var(--pink); color: var(--pink); }
+  .btn-danger:hover { background: rgba(255,45,120,0.1); }
+
+  /* CV CARDS */
+  .cv-grid { display: grid; gap: 14px; }
+  .cv-card { background: var(--card-bg); border: 1px solid rgba(0,245,255,0.1); padding: 20px; display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: start; cursor: pointer; position: relative; overflow: hidden; transition: border-color 0.3s; }
+  .cv-card::after { content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 3px; opacity: 0; transition: opacity 0.3s; }
+  .cv-card.favorable::after { background: #00ff9d; box-shadow: 0 0 10px #00ff9d; }
+  .cv-card.defavorable::after { background: var(--pink); box-shadow: 0 0 10px var(--pink); }
+  .cv-card.en-attente::after { background: #ffaa00; box-shadow: 0 0 10px #ffaa00; }
+  .cv-card:hover { border-color: rgba(0,245,255,0.3); }
+  .cv-card:hover::after { opacity: 1; }
+  .cv-avatar { width: 46px; height: 46px; border-radius: 50%; background: rgba(0,245,255,0.08); border: 1px solid rgba(0,245,255,0.2); display: flex; align-items: center; justify-content: center; font-family: 'Orbitron', monospace; font-size: 13px; font-weight: 700; color: var(--cyan); flex-shrink: 0; }
+  .cv-info { min-width: 0; }
+  .cv-name { font-family: 'Orbitron', monospace; font-size: 13px; font-weight: 700; color: var(--text-main); letter-spacing: 1px; margin-bottom: 3px; }
+  .cv-meta { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--text-dim); letter-spacing: 1px; margin-bottom: 6px; }
+  .cv-resume { font-size: 13px; color: #8ab0c0; line-height: 1.4; }
+  .cv-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+  .status-badge { font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: 2px; padding: 4px 10px; border: 1px solid; text-transform: uppercase; }
+  .status-badge.favorable { color: #00ff9d; border-color: rgba(0,255,157,0.3); background: rgba(0,255,157,0.05); }
+  .status-badge.defavorable { color: var(--pink); border-color: rgba(255,45,120,0.3); background: rgba(255,45,120,0.05); }
+  .status-badge.en-attente { color: #ffaa00; border-color: rgba(255,170,0,0.3); background: rgba(255,170,0,0.05); }
+  .stars-display { display: flex; gap: 3px; }
+  .star { color: rgba(255,200,0,0.2); font-size: 14px; }
+  .star.on { color: #ffd700; text-shadow: 0 0 6px rgba(255,215,0,0.6); }
+  .score-bar-wrapper { width: 110px; }
+  .score-label { font-family: 'Share Tech Mono', monospace; font-size: 9px; color: var(--text-dim); letter-spacing: 1px; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .score-bar-bg { height: 4px; background: rgba(255,255,255,0.06); border-radius: 2px; overflow: hidden; }
+  .score-bar-fill { height: 100%; border-radius: 2px; }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px); align-items: flex-start; justify-content: center; padding: 20px; overflow-y: auto; }
+  .modal-overlay.active { display: flex; }
+  .modal { background: #04080f; border: 1px solid rgba(0,245,255,0.2); width: 720px; max-width: 100%; position: relative; box-shadow: 0 0 60px rgba(0,245,255,0.1); margin: auto; }
+  .modal::before, .modal::after { content: ''; position: absolute; width: 24px; height: 24px; border-color: var(--cyan); border-style: solid; }
+  .modal::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .modal::after  { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+  .modal-header { padding: 20px 24px 16px; border-bottom: 1px solid rgba(0,245,255,0.1); display: flex; align-items: center; justify-content: space-between; }
+  .modal-title { font-family: 'Orbitron', monospace; font-size: 13px; font-weight: 700; letter-spacing: 3px; color: var(--cyan); text-transform: uppercase; }
+  .modal-close { background: none; border: 1px solid rgba(255,45,120,0.3); color: var(--pink); font-size: 16px; cursor: pointer; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+  .modal-close:hover { background: rgba(255,45,120,0.1); }
+  .modal-body { padding: 24px; }
+
+  /* FORM */
+  .form-row { margin-bottom: 18px; }
+  .form-label { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--cyan); letter-spacing: 2px; text-transform: uppercase; display: block; margin-bottom: 7px; }
+  .form-input, .form-textarea, .form-select {
+    width: 100%; background: rgba(0,245,255,0.03); border: 1px solid rgba(0,245,255,0.15);
+    border-bottom-color: rgba(0,245,255,0.4); color: var(--text-main);
+    font-family: 'Rajdhani', sans-serif; font-size: 14px; padding: 10px 14px;
+    outline: none; border-radius: 2px; transition: all 0.3s;
+  }
+  .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba(0,245,255,0.1); background: rgba(0,245,255,0.05); }
+  .form-textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+  .form-select { appearance: none; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2300f5ff'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+  .form-select option { background: #04080f; color: var(--text-main); }
+  .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .star-input { display: flex; gap: 8px; }
+  .star-btn { font-size: 22px; background: none; border: none; cursor: pointer; color: rgba(255,200,0,0.2); transition: all 0.2s; padding: 2px; }
+  .star-btn.on { color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.6); }
+
+  /* QUESTIONS SECTION */
+  .questions-section { margin-bottom: 18px; }
+  .questions-title {
+    font-family: 'Orbitron', monospace; font-size: 11px; font-weight: 700;
+    letter-spacing: 3px; color: var(--cyan); text-transform: uppercase;
+    display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
+    padding-bottom: 10px; border-bottom: 1px solid rgba(0,245,255,0.1);
+  }
+  .questions-title::before { content: ''; display: inline-block; width: 3px; height: 14px; background: var(--cyan); }
+  .question-item { margin-bottom: 14px; }
+  .question-label {
+    font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: 1px;
+    color: var(--text-dim); margin-bottom: 6px; display: flex; align-items: center; gap: 8px;
+  }
+  .question-num {
+    font-family: 'Orbitron', monospace; font-size: 9px; font-weight: 700;
+    color: var(--cyan); background: rgba(0,245,255,0.08); border: 1px solid rgba(0,245,255,0.2);
+    width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* AI */
+  .ai-analysis { background: rgba(0,245,255,0.03); border: 1px solid rgba(0,245,255,0.12); border-left: 2px solid var(--cyan); padding: 14px 18px; margin-top: 16px; }
+  .ai-header { font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: 3px; color: var(--cyan); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .ai-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); animation: pulse 2s infinite; }
+  .ai-text { font-size: 13px; color: #8ab0c0; line-height: 1.6; font-family: 'Share Tech Mono', monospace; }
+  .ai-loading { display: flex; align-items: center; gap: 8px; font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--text-dim); }
+  .ai-spinner { width: 16px; height: 16px; border: 2px solid rgba(0,245,255,0.15); border-top-color: var(--cyan); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .verdict-block { margin-top: 12px; padding: 10px 16px; font-family: 'Orbitron', monospace; font-size: 11px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
+  .verdict-favorable { background: rgba(0,255,157,0.06); border: 1px solid rgba(0,255,157,0.2); color: #00ff9d; }
+  .verdict-defavorable { background: rgba(255,45,120,0.06); border: 1px solid rgba(255,45,120,0.2); color: var(--pink); }
+  .verdict-neutre { background: rgba(255,170,0,0.06); border: 1px solid rgba(255,170,0,0.2); color: #ffaa00; }
+
+  /* NOTES PERSO */
+  .notes-section { background: rgba(157,0,255,0.04); border: 1px solid rgba(157,0,255,0.2); border-left: 2px solid var(--purple); padding: 14px 18px; margin-bottom: 18px; }
+  .notes-title { font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: 3px; color: var(--purple); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .notes-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--purple); box-shadow: 0 0 6px var(--purple); }
+  .notes-input { width: 100%; background: rgba(157,0,255,0.04); border: 1px solid rgba(157,0,255,0.15); border-bottom-color: rgba(157,0,255,0.4); color: var(--text-main); font-family: 'Rajdhani', sans-serif; font-size: 14px; padding: 10px 14px; outline: none; border-radius: 2px; resize: vertical; min-height: 80px; transition: all 0.3s; line-height: 1.5; }
+  .notes-input:focus { border-color: var(--purple); box-shadow: 0 0 10px rgba(157,0,255,0.15); background: rgba(157,0,255,0.06); }
+
+  /* SCAN LINE */
+  .scan-line-h { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, rgba(0,245,255,0.4), transparent); margin: 20px 0; animation: scanMove 4s ease-in-out infinite; }
+
+  /* MISC */
+  .view { display: none; }
+  .view.active { display: block; }
+  .empty-state { text-align: center; padding: 60px 40px; color: var(--text-dim); }
+  .empty-icon { font-size: 42px; margin-bottom: 16px; opacity: 0.3; }
+  .empty-title { font-family: 'Orbitron', monospace; font-size: 13px; letter-spacing: 2px; margin-bottom: 8px; color: var(--text-dim); }
+  .action-row { display: flex; gap: 12px; }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: rgba(0,245,255,0.03); }
+  ::-webkit-scrollbar-thumb { background: rgba(0,245,255,0.2); border-radius: 2px; }
+  .divider { height: 1px; background: linear-gradient(90deg, rgba(0,245,255,0.15), transparent); margin: 20px 0; }
+
+  /* ORB CONNECTÉ */
+  #appOrb {
+    position: fixed; bottom: 24px; right: 24px; z-index: 10;
+    width: 90px; height: 90px;
+    display: none; align-items: center; justify-content: center;
+  }
+  #appOrb .orb-ring {
+    position: absolute; border-radius: 50%; border: 1px solid transparent; animation: spin linear infinite;
+  }
+  #appOrb .orb-r1 { width: 86px; height: 86px; border-color: rgba(0,245,255,0.3) rgba(0,245,255,0.06) rgba(0,245,255,0.3) rgba(0,245,255,0.06); animation-duration: 10s; }
+  #appOrb .orb-r2 { width: 68px; height: 68px; border-color: rgba(255,45,120,0.25) rgba(255,45,120,0.06) rgba(255,45,120,0.25) rgba(255,45,120,0.06); animation-duration: 7s; animation-direction: reverse; }
+  #appOrb .orb-r3 { width: 52px; height: 52px; border-color: rgba(157,0,255,0.2) transparent rgba(157,0,255,0.2) transparent; animation-duration: 14s; }
+  #appOrb .orb-core {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, rgba(0,245,255,0.6), rgba(0,80,160,0.4));
+    border: 1px solid rgba(0,245,255,0.5);
+    box-shadow: 0 0 14px rgba(0,245,255,0.4), inset 0 0 8px rgba(0,245,255,0.2);
+    animation: pulse 3s ease-in-out infinite;
+    position: relative; z-index: 2;
+  }
+  #appOrb .orb-dot {
+    position: absolute; width: 5px; height: 5px; border-radius: 50%;
+    top: -2.5px; left: 50%; transform: translateX(-50%);
+  }
+
+  /* FORMATION */
+  .formation-section { background: rgba(0,255,100,0.03); border: 1px solid rgba(0,255,157,0.2); border-left: 2px solid #00ff9d; padding: 14px 18px; margin-top: 14px; }
+  .formation-title { font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: 3px; color: #00ff9d; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .formation-dot { width: 6px; height: 6px; border-radius: 50%; background: #00ff9d; box-shadow: 0 0 6px #00ff9d; }
+  .formation-list { display: flex; flex-direction: column; gap: 8px; }
+  .formation-item {
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(0,255,157,0.03); border: 1px solid rgba(0,255,157,0.1);
+    padding: 10px 14px; cursor: pointer; transition: all 0.2s;
+  }
+  .formation-item:hover { background: rgba(0,255,157,0.07); border-color: rgba(0,255,157,0.25); }
+  .formation-item.done { background: rgba(0,255,157,0.06); border-color: rgba(0,255,157,0.3); }
+  .formation-checkbox {
+    width: 18px; height: 18px; border: 1px solid rgba(0,255,157,0.4);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 11px; color: #00ff9d; transition: all 0.2s;
+  }
+  .formation-item.done .formation-checkbox { background: rgba(0,255,157,0.2); box-shadow: 0 0 6px rgba(0,255,157,0.3); }
+  .formation-label { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--text-dim); letter-spacing: 1px; flex: 1; transition: color 0.2s; }
+  .formation-item.done .formation-label { color: #00ff9d; }
+  .formation-progress-bar { height: 3px; background: rgba(0,255,157,0.08); border-radius: 2px; overflow: hidden; margin-top: 12px; }
+  .formation-progress-fill { height: 100%; background: linear-gradient(90deg, #00ff9d, rgba(0,255,157,0.4)); border-radius: 2px; transition: width 0.5s ease; }
+  .formation-progress-label { font-family: 'Share Tech Mono', monospace; font-size: 9px; color: var(--text-dim); letter-spacing: 1px; margin-top: 6px; text-align: right; }
+
+  /* FORMATION dans la vue favorables */
+  .fav-card-wrapper { display: flex; flex-direction: column; gap: 0; }
+  .formation-toggle { 
+    font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: 2px;
+    color: #00ff9d; background: rgba(0,255,157,0.04); border: 1px solid rgba(0,255,157,0.15);
+    border-top: none; padding: 8px 16px; cursor: pointer; text-align: left;
+    display: flex; align-items: center; gap: 8px; transition: all 0.2s; width: 100%;
+  }
+  .formation-toggle:hover { background: rgba(0,255,157,0.08); }
+  .formation-panel {
+    display: none; background: rgba(0,255,157,0.02);
+    border: 1px solid rgba(0,255,157,0.12); border-top: none; padding: 16px;
+  }
+  .formation-panel.open { display: block; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-orb-wrapper">
+    <div class="ring ring-3"><div class="ring-dot" style="background:var(--purple);box-shadow:0 0 8px var(--purple)"></div></div>
+    <div class="ring ring-1"><div class="ring-dot"></div></div>
+    <div class="ring ring-2"><div class="ring-dot" style="background:var(--pink);box-shadow:0 0 8px var(--pink)"></div></div>
+    <div class="login-card">
+      <div class="login-logo">J.A.R.V.I.S</div>
+      <div class="login-sub">Système Ressources Humaines</div>
+      <div class="scan-line"></div>
+      <div class="field-group">
+        <label class="field-label">Identifiant Opérateur</label>
+        <input class="jarvis-input" id="loginUser" type="text" placeholder="ID_OPERATEUR" autocomplete="off">
+      </div>
+      <div class="field-group">
+        <label class="field-label">Code d'Accès</label>
+        <input class="jarvis-input" id="loginPass" type="password" placeholder="••••••••••">
+      </div>
+      <div id="loginError">⚠ ACCÈS REFUSÉ — IDENTIFIANTS INVALIDES</div>
+      <button class="btn-login" onclick="doLogin()">Initialiser Connexion</button>
+    </div>
+  </div>
+</div>
+
+<!-- ORB JARVIS FLOTTANT CONNECTÉ -->
+<div id="appOrb">
+  <div class="orb-ring orb-r3"><div class="orb-dot" style="background:var(--purple);box-shadow:0 0 6px var(--purple)"></div></div>
+  <div class="orb-ring orb-r1"><div class="orb-dot"></div></div>
+  <div class="orb-ring orb-r2"><div class="orb-dot" style="background:var(--pink);box-shadow:0 0 6px var(--pink)"></div></div>
+  <div class="orb-core"></div>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp">
+  <header class="app-header">
+    <div class="header-left">
+      <div class="app-logo">J.A.R.V.I.S</div>
+      <div class="header-badge">BIOGOOD · RH</div>
+    </div>
+    <div class="header-right">
+      <div class="operator-tag">OPÉRATEUR : <span id="operatorName">SIONE</span></div>
+      <div class="status-dot"></div>
+    </div>
+  </header>
+  <nav class="app-nav">
+    <button class="nav-btn active" onclick="showView('dashboard', this)">Dashboard</button>
+    <button class="nav-btn" onclick="showView('candidatures', this)">Candidatures</button>
+    <button class="nav-btn" onclick="showView('favorables', this)">Favorables</button>
+    <button class="nav-btn" onclick="showView('defavorables', this)">Défavorables</button>
+  </nav>
+  <div class="app-content">
+
+    <!-- DASHBOARD -->
+    <div id="view-dashboard" class="view active">
+      <div class="stats-grid">
+        <div class="stat-card c1"><div class="stat-label">Total Candidatures</div><div class="stat-value" id="stat-total">0</div></div>
+        <div class="stat-card c3"><div class="stat-label">Favorables</div><div class="stat-value" id="stat-fav">0</div></div>
+        <div class="stat-card c2"><div class="stat-label">Défavorables</div><div class="stat-value" id="stat-def">0</div></div>
+        <div class="stat-card c4"><div class="stat-label">En Attente</div><div class="stat-value" id="stat-wait">0</div></div>
+      </div>
+      <div class="scan-line-h"></div>
+      <div class="section-header">
+        <div class="section-title">Candidatures Récentes</div>
+        <button class="btn-primary btn-sm" onclick="openAddModal()">+ Nouveau Dossier</button>
+      </div>
+      <div class="cv-grid" id="dashboard-list"></div>
+    </div>
+
+    <!-- CANDIDATURES -->
+    <div id="view-candidatures" class="view">
+      <div class="section-header">
+        <div class="section-title">Tous les Dossiers</div>
+        <button class="btn-primary btn-sm" onclick="openAddModal()">+ Nouveau Dossier</button>
+      </div>
+      <div class="cv-grid" id="all-list"></div>
+    </div>
+
+    <!-- FAVORABLES -->
+    <div id="view-favorables" class="view">
+      <div class="section-header"><div class="section-title">Candidatures Favorables</div></div>
+      <div class="cv-grid" id="fav-list"></div>
+    </div>
+
+    <!-- DEFAVORABLES -->
+    <div id="view-defavorables" class="view">
+      <div class="section-header"><div class="section-title">Candidatures Défavorables</div></div>
+      <div class="cv-grid" id="def-list"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL AJOUT CV -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Nouveau Dossier Candidat</div>
+      <button class="modal-close" onclick="closeModal('addModal')">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- INFOS DE BASE -->
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label class="form-label">Prénom</label>
+          <input class="form-input" id="f-prenom" placeholder="Prénom du candidat" type="text">
+        </div>
+        <div class="form-row">
+          <label class="form-label">Nom</label>
+          <input class="form-input" id="f-nom" placeholder="Nom du candidat" type="text">
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label class="form-label">Numéro de Téléphone</label>
+          <input class="form-input" id="f-tel" placeholder="Ex: 555-0147" type="text">
+        </div>
+        <div class="form-row">
+          <label class="form-label">Date Entretien</label>
+          <input class="form-input" id="f-date" type="date">
+        </div>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Poste Visé</label>
+        <select class="form-select" id="f-poste">
+          <option value="">— Sélectionner un poste —</option>
+          <option value="Cultivateur">Cultivateur</option>
+          <option value="Commercial">Commercial</option>
+        </select>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- QUESTIONS ENTRETIEN -->
+      <div class="questions-section">
+        <div class="questions-title">Questions d'Entretien</div>
+
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">01</span> Présentez-vous ?</div>
+          <textarea class="form-textarea" id="q1" placeholder="Réponse du candidat..."></textarea>
+        </div>
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">02</span> Avez-vous un emploi ?</div>
+          <textarea class="form-textarea" id="q2" placeholder="Réponse du candidat..."></textarea>
+        </div>
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">03</span> Pourquoi la ferme Biogood ?</div>
+          <textarea class="form-textarea" id="q3" placeholder="Réponse du candidat..."></textarea>
+        </div>
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">04</span> Dites-moi vos motivations ?</div>
+          <textarea class="form-textarea" id="q4" placeholder="Réponse du candidat..."></textarea>
+        </div>
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">05</span> Vous savez quoi de la ferme ?</div>
+          <textarea class="form-textarea" id="q5" placeholder="Réponse du candidat..."></textarea>
+        </div>
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">06</span> Citez-moi 3 qualités</div>
+          <textarea class="form-textarea" id="q6" placeholder="Réponse du candidat..."></textarea>
+        </div>
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">07</span> Citez-moi 3 défauts</div>
+          <textarea class="form-textarea" id="q7" placeholder="Réponse du candidat..."></textarea>
+        </div>
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">08</span> Quelles sont vos disponibilités ?</div>
+          <textarea class="form-textarea" id="q8" placeholder="Réponse du candidat..."></textarea>
+        </div>
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">09</span> Veux-tu monter en grade au sein de Biogood ?</div>
+          <textarea class="form-textarea" id="q9" placeholder="Réponse du candidat..."></textarea>
+        </div>
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">10</span> Pourquoi vous et pas un autre ?</div>
+          <textarea class="form-textarea" id="q10" placeholder="Réponse du candidat..."></textarea>
+        </div>
+        <div class="question-item">
+          <div class="question-label"><span class="question-num">11</span> Pensez-vous avoir réussi votre entretien ?</div>
+          <textarea class="form-textarea" id="q11" placeholder="Réponse du candidat..."></textarea>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- NOTES PERSONNELLES -->
+      <div class="notes-section">
+        <div class="notes-title"><div class="notes-dot"></div> Notes Personnelles RH</div>
+        <textarea class="notes-input" id="f-notes" placeholder="Vos observations personnelles sur le candidat, impressions générales, points d'attention..."></textarea>
+      </div>
+
+      <!-- NOTE -->
+      <div class="form-row">
+        <label class="form-label">Note Globale sur 5</label>
+        <div class="star-input" id="star-input">
+          <button class="star-btn" onclick="setStars(1)">★</button>
+          <button class="star-btn" onclick="setStars(2)">★</button>
+          <button class="star-btn" onclick="setStars(3)">★</button>
+          <button class="star-btn" onclick="setStars(4)">★</button>
+          <button class="star-btn" onclick="setStars(5)">★</button>
+        </div>
+      </div>
+
+      <!-- AI ANALYSIS -->
+      <div class="ai-analysis" id="ai-analysis-block" style="display:none;">
+        <div class="ai-header"><div class="ai-dot"></div> ANALYSE J.A.R.V.I.S — IA</div>
+        <div id="ai-content"></div>
+      </div>
+
+      <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <button class="btn-primary btn-sm" onclick="runAIAnalysis()">⚙ Analyse IA</button>
+        <div class="action-row">
+          <button class="btn-primary btn-sm btn-danger" onclick="closeModal('addModal')">Annuler</button>
+          <button class="btn-primary btn-sm" onclick="saveCV()">Enregistrer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DETAIL -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="detail-title">Détail Candidature</div>
+      <button class="modal-close" onclick="closeModal('detailModal')">✕</button>
+    </div>
+    <div class="modal-body" id="detail-body"></div>
+  </div>
+</div>
+
+<script>
+  const CREDS = { user: 'Sione', pass: 'Saiono947' };
+  let currentStars = 0;
+  let cvData = JSON.parse(localStorage.getItem('jarvis_cv_v2') || '[]');
+  let aiVerdict = null;
+  let aiAnalysisText = null;
+
+  const QUESTIONS = [
+    'Présentez-vous ?',
+    'Avez-vous un emploi ?',
+    'Pourquoi la ferme Biogood ?',
+    'Dites-moi vos motivations ?',
+    'Vous savez quoi de la ferme ?',
+    'Citez 3 qualités',
+    'Citez 3 défauts',
+    'Quelles sont vos disponibilités ?',
+    'Veux-tu monter en grade au sein de Biogood ?',
+    'Pourquoi vous et pas un autre ?',
+    'Pensez-vous avoir réussi votre entretien ?'
+  ];
+
+  function doLogin() {
+    const u = document.getElementById('loginUser').value.trim();
+    const p = document.getElementById('loginPass').value;
+    const err = document.getElementById('loginError');
+    if (u === CREDS.user && p === CREDS.pass) {
+      document.getElementById('operatorName').textContent = u.toUpperCase();
+      const ls = document.getElementById('loginScreen');
+      ls.style.transition = 'opacity 0.8s';
+      ls.style.opacity = '0';
+      setTimeout(() => { ls.style.display = 'none'; document.getElementById('mainApp').style.display = 'block'; document.getElementById('appOrb').style.display = 'flex'; renderAll(); }, 800);
+      err.style.display = 'none';
+    } else {
+      err.style.display = 'block';
+      document.getElementById('loginPass').value = '';
+    }
+  }
+  document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+  document.getElementById('loginUser').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+  function showView(id, btn) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('view-'+id).classList.add('active');
+    btn.classList.add('active');
+    renderAll();
+  }
+
+  function setStars(n) {
+    currentStars = n;
+    document.querySelectorAll('#star-input .star-btn').forEach((b, i) => b.classList.toggle('on', i < n));
+  }
+
+  function openAddModal() {
+    aiVerdict = null; aiAnalysisText = null;
+    ['f-prenom','f-nom','f-tel','f-notes'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('f-poste').value = '';
+    document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+    for(let i=1;i<=11;i++) document.getElementById('q'+i).value = '';
+    document.getElementById('ai-analysis-block').style.display = 'none';
+    setStars(0);
+    document.getElementById('addModal').classList.add('active');
+  }
+
+  function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+  function getQAs() {
+    const qa = [];
+    for(let i=1;i<=11;i++) {
+      const v = document.getElementById('q'+i).value.trim();
+      if(v) qa.push({ q: QUESTIONS[i-1], a: v });
+    }
+    return qa;
+  }
+
+  function buildResume(qa) {
+    return qa.map(item => `${item.q} → ${item.a}`).join(' | ');
+  }
+
+  function saveCV() {
+    const prenom = document.getElementById('f-prenom').value.trim();
+    const nom = document.getElementById('f-nom').value.trim();
+    const tel = document.getElementById('f-tel').value.trim();
+    const poste = document.getElementById('f-poste').value;
+    const date = document.getElementById('f-date').value;
+    const notes = document.getElementById('f-notes').value.trim();
+    const qa = getQAs();
+
+    if (!prenom && !nom) { alert('Veuillez indiquer au moins le prénom ou le nom du candidat.'); return; }
+
+    const fullName = [prenom, nom].filter(Boolean).join(' ');
+    const resume = buildResume(qa);
+    const score = computeScore(currentStars, resume, qa);
+
+    const entry = {
+      id: Date.now(),
+      prenom, nom, fullName, tel, poste, date, notes, qa, resume,
+      note: currentStars,
+      verdict: aiVerdict || autoVerdict(currentStars, resume, qa),
+      aiText: aiAnalysisText || null,
+      aiScore: score,
+    };
+
+    cvData.unshift(entry);
+    localStorage.setItem('jarvis_cv_v2', JSON.stringify(cvData));
+    closeModal('addModal');
+    renderAll();
+  }
+
+  function autoVerdict(note, resume, qa) {
+    const score = computeScore(note, resume, qa);
+    if (score >= 65) return 'favorable';
+    if (score >= 40) return 'en-attente';
+    return 'defavorable';
+  }
+
+  function computeScore(note, resume, qa) {
+    let score = (note / 5) * 40;
+    const text = (resume || '').toLowerCase();
+    const posWords = ['motivé','sérieux','professionnel','expérience','qualité','excellent','parfait','très bien','bonne','engagé','respectueux','ponctuel','rigoureux','efficace','compétent','passionné','déterminé','investir'];
+    const negWords = ['problème','absent','retard','mauvais','insuffisant','manque','faible','hésitant','incohérent','bizarre','suspect','refus','méfiant','négatif','flou','sais pas','je sais pas'];
+    let pos = 0, neg = 0;
+    posWords.forEach(w => { if(text.includes(w)) pos++; });
+    negWords.forEach(w => { if(text.includes(w)) neg++; });
+    const qFilled = (qa||[]).length;
+    score += Math.min((pos * 6) - (neg * 8) + (qFilled * 2), 60);
+    return Math.max(0, Math.min(100, Math.round(score)));
+  }
+
+  async function runAIAnalysis() {
+    const prenom = document.getElementById('f-prenom').value.trim();
+    const nom = document.getElementById('f-nom').value.trim();
+    const poste = document.getElementById('f-poste').value;
+    const notes = document.getElementById('f-notes').value.trim();
+    const qa = getQAs();
+
+    if (qa.length === 0) { alert('Veuillez remplir au moins une réponse aux questions.'); return; }
+
+    const block = document.getElementById('ai-analysis-block');
+    const content = document.getElementById('ai-content');
+    block.style.display = 'block';
+    content.innerHTML = '<div class="ai-loading"><div class="ai-spinner"></div> ANALYSE EN COURS...</div>';
+
+    const fullName = [prenom, nom].filter(Boolean).join(' ') || 'Inconnu';
+    const resume = buildResume(qa);
+    const score = computeScore(currentStars, resume, qa);
+    const verdictAuto = autoVerdict(currentStars, resume, qa);
+
+    const qaText = qa.map((item, i) => `Q${i+1}. ${item.q}\nRéponse: ${item.a}`).join('\n\n');
+
+    const prompt = `Tu es J.A.R.V.I.S, système d'intelligence artificielle spécialisé dans l'analyse RH pour la ferme Biogood.
+
+Analyse ce dossier de candidature (5-6 phrases max):
+- Candidat: ${fullName}
+- Poste visé: ${poste || 'Non précisé'}
+- Note entretien: ${currentStars}/5 étoiles
+${notes ? `- Notes RH: ${notes}` : ''}
+
+Réponses aux questions d'entretien:
+${qaText}
+
+Fournis une analyse professionnelle: points forts, points faibles, adéquation au poste. Conclus par un verdict clair: FAVORABLE, DÉFAVORABLE ou EN ATTENTE.
+Commence directement l'analyse sans te présenter.`;
+
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, messages: [{ role: 'user', content: prompt }] })
+      });
+      const data = await resp.json();
+      const text = data.content?.find(b => b.type === 'text')?.text || '';
+      aiAnalysisText = text;
+
+      const lower = text.toLowerCase();
+      if (lower.includes('défavorable') || lower.includes('defavorable')) aiVerdict = 'defavorable';
+      else if (lower.includes('favorable')) aiVerdict = 'favorable';
+      else aiVerdict = verdictAuto;
+
+      const vl = { favorable:'FAVORABLE', defavorable:'DÉFAVORABLE', 'en-attente':'EN ATTENTE' };
+      const vc = { favorable:'verdict-favorable', defavorable:'verdict-defavorable', 'en-attente':'verdict-neutre' };
+      content.innerHTML = `<div class="ai-text">${text.replace(/\n/g,'<br>')}</div>
+        <div class="verdict-block ${vc[aiVerdict]}">▶ VERDICT : ${vl[aiVerdict]} — Score: ${score}/100</div>`;
+    } catch(e) {
+      aiVerdict = verdictAuto;
+      const score2 = computeScore(currentStars, resume, qa);
+      const vl = { favorable:'FAVORABLE', defavorable:'DÉFAVORABLE', 'en-attente':'EN ATTENTE' };
+      const vc = { favorable:'verdict-favorable', defavorable:'verdict-defavorable', 'en-attente':'verdict-neutre' };
+      aiAnalysisText = `Analyse automatique — Note: ${currentStars}/5, Réponses: ${qa.length}/11, Score composite: ${score2}/100.`;
+      content.innerHTML = `<div class="ai-text">${aiAnalysisText}</div>
+        <div class="verdict-block ${vc[aiVerdict]}">▶ VERDICT : ${vl[aiVerdict]} — Score: ${score2}/100</div>`;
+    }
+  }
+
+  function initials(name) {
+    return (name||'??').split(' ').map(w=>w[0]||'').join('').substring(0,2).toUpperCase() || '??';
+  }
+
+  function starsHTML(n) {
+    return [1,2,3,4,5].map(i => `<span class="star ${i<=n?'on':''}">★</span>`).join('');
+  }
+
+  function scoreBar(score, color) {
+    return `<div class="score-bar-wrapper">
+      <div class="score-label"><span>Score</span><span>${score}/100</span></div>
+      <div class="score-bar-bg"><div class="score-bar-fill" style="width:${score}%;background:${color};"></div></div>
+    </div>`;
+  }
+
+  function cvCardHTML(cv) {
+    const score = cv.aiScore || 0;
+    const barColor = cv.verdict==='favorable' ? '#00ff9d' : cv.verdict==='defavorable' ? '#ff2d78' : '#ffaa00';
+    const sl = { favorable:'FAVORABLE', defavorable:'DÉFAVORABLE', 'en-attente':'EN ATTENTE' };
+    const preview = cv.qa && cv.qa.length > 0 ? cv.qa[0].a.substring(0,100)+'…' : (cv.notes||'').substring(0,100)||'—';
+    return `<div class="cv-card ${cv.verdict}" onclick="openDetail(${cv.id})">
+      <div class="cv-avatar">${initials(cv.fullName)}</div>
+      <div class="cv-info">
+        <div class="cv-name">${cv.fullName}</div>
+        <div class="cv-meta">${cv.poste||'—'} &nbsp;|&nbsp; ${cv.tel||'—'} &nbsp;|&nbsp; ${cv.date||'—'}</div>
+        <div class="cv-resume">${preview}</div>
+      </div>
+      <div class="cv-right">
+        <span class="status-badge ${cv.verdict}">${sl[cv.verdict]||'EN ATTENTE'}</span>
+        <div class="stars-display">${starsHTML(cv.note)}</div>
+        ${scoreBar(score, barColor)}
+      </div>
+    </div>`;
+  }
+
+  const FORMATIONS_STEPS = [
+    'Remplir la fiche employé',
+    "Explication de l'intranet",
+    "Explication du déroulement d'une run",
+    'Explication le déroulement cartons et export',
+    'Explication tablette',
+    'Rappel 80 cartons avant jeudi soir 23h59',
+    'Explication 1000 fruits en plus aide commercial (NON OBLIGATOIRE)',
+    'Explication le casier des 1000 fruits supplémentaires et les caisses une fois la run finie',
+    'Explication des casiers (pas de bêtises, uniquement caisses + bouffe)',
+    'Explication le conteneur bleu (uniquement fruits / pas de caisses !!!)',
+    "Explication d'où se passe la récolte",
+    'Montrer où est le garage',
+    'Explication avertissement si pounder dans le champ, etc.',
+  ];
+
+  function getFormations(poste) {
+    return FORMATIONS_STEPS;
+  }
+
+  function toggleFormation(id) {
+    const panel = document.getElementById('fpanel-'+id);
+    if (panel) panel.classList.toggle('open');
+  }
+
+  function toggleStep(cvId, stepIdx) {
+    const key = 'formation_'+cvId;
+    let done = JSON.parse(localStorage.getItem(key) || '[]');
+    const pos = done.indexOf(stepIdx);
+    if (pos === -1) done.push(stepIdx);
+    else done.splice(pos, 1);
+    localStorage.setItem(key, JSON.stringify(done));
+    renderAll();
+    // Keep panel open
+    setTimeout(() => {
+      const panel = document.getElementById('fpanel-'+cvId);
+      if (panel) panel.classList.add('open');
+    }, 10);
+  }
+
+  function formationHTML(cv) {
+    const steps = getFormations(cv.poste);
+    const key = 'formation_'+cv.id;
+    const done = JSON.parse(localStorage.getItem(key) || '[]');
+    const pct = Math.round((done.length / steps.length) * 100);
+    const stepsHTML = steps.map((s, i) => {
+      const isDone = done.includes(i);
+      return `<div class="formation-item ${isDone?'done':''}" onclick="event.stopPropagation();toggleStep(${cv.id},${i})">
+        <div class="formation-checkbox">${isDone?'✓':''}</div>
+        <div class="formation-label">${s}</div>
+      </div>`;
+    }).join('');
+    return `<button class="formation-toggle" onclick="event.stopPropagation();toggleFormation(${cv.id})">
+        <span style="color:#00ff9d;font-size:12px;">▸</span> FORMATION — ${done.length}/${steps.length} étapes &nbsp;
+        <span style="margin-left:auto;color:${pct===100?'#00ff9d':'#ffaa00'}">${pct}%</span>
+      </button>
+      <div class="formation-panel" id="fpanel-${cv.id}">
+        <div class="formation-title"><div class="formation-dot"></div> PROGRAMME DE FORMATION ${(cv.poste||'').toUpperCase()}</div>
+        <div class="formation-list">${stepsHTML}</div>
+        <div class="formation-progress-bar"><div class="formation-progress-fill" style="width:${pct}%"></div></div>
+        <div class="formation-progress-label">Progression : ${pct}%</div>
+      </div>`;
+  }
+
+  function favCardHTML(cv) {
+    const score = cv.aiScore || 0;
+    const barColor = '#00ff9d';
+    const sl = { favorable:'FAVORABLE', defavorable:'DÉFAVORABLE', 'en-attente':'EN ATTENTE' };
+    const preview = cv.qa && cv.qa.length > 0 ? cv.qa[0].a.substring(0,100)+'…' : (cv.notes||'').substring(0,100)||'—';
+    return `<div class="fav-card-wrapper">
+      <div class="cv-card favorable" onclick="openDetail(${cv.id})">
+        <div class="cv-avatar">${initials(cv.fullName)}</div>
+        <div class="cv-info">
+          <div class="cv-name">${cv.fullName}</div>
+          <div class="cv-meta">${cv.poste||'—'} &nbsp;|&nbsp; ${cv.tel||'—'} &nbsp;|&nbsp; ${cv.date||'—'}</div>
+          <div class="cv-resume">${preview}</div>
+        </div>
+        <div class="cv-right">
+          <span class="status-badge favorable">FAVORABLE</span>
+          <div class="stars-display">${starsHTML(cv.note)}</div>
+          ${scoreBar(score, barColor)}
+        </div>
+      </div>
+      ${formationHTML(cv)}
+    </div>`;
+  }
+
+  function renderAll() {
+    const total = cvData.length;
+    const fav = cvData.filter(c=>c.verdict==='favorable').length;
+    const def = cvData.filter(c=>c.verdict==='defavorable').length;
+    const wait = cvData.filter(c=>c.verdict==='en-attente').length;
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-fav').textContent = fav;
+    document.getElementById('stat-def').textContent = def;
+    document.getElementById('stat-wait').textContent = wait;
+    document.getElementById('dashboard-list').innerHTML = cvData.slice(0,5).map(cvCardHTML).join('') || emptyState();
+    document.getElementById('all-list').innerHTML = cvData.map(cvCardHTML).join('') || emptyState();
+    document.getElementById('fav-list').innerHTML = cvData.filter(c=>c.verdict==='favorable').map(favCardHTML).join('') || emptyState('Aucun candidat favorable.');
+    document.getElementById('def-list').innerHTML = cvData.filter(c=>c.verdict==='defavorable').map(cvCardHTML).join('') || emptyState('Aucun candidat défavorable.');
+  }
+
+  function emptyState(msg='Aucune candidature enregistrée.') {
+    return `<div class="empty-state"><div class="empty-icon">◈</div><div class="empty-title">BASE DE DONNÉES VIDE</div><div style="font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--text-dim);">${msg}</div></div>`;
+  }
+
+  function openDetail(id) {
+    const cv = cvData.find(c=>c.id===id);
+    if (!cv) return;
+    const score = cv.aiScore || 0;
+    const sl = { favorable:'FAVORABLE', defavorable:'DÉFAVORABLE', 'en-attente':'EN ATTENTE' };
+    const vc = { favorable:'verdict-favorable', defavorable:'verdict-defavorable', 'en-attente':'verdict-neutre' };
+
+    const qaHTML = (cv.qa && cv.qa.length > 0) ? cv.qa.map((item, i) =>
+      `<div style="margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
+          <span class="question-num">${String(i+1).padStart(2,'0')}</span>
+          <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);letter-spacing:1px;">${item.q}</span>
+        </div>
+        <div style="background:rgba(0,245,255,0.03);border:1px solid rgba(0,245,255,0.08);border-left:2px solid rgba(0,245,255,0.3);padding:10px 14px;font-size:13px;line-height:1.5;color:#b0cdd8;">${item.a}</div>
+      </div>`).join('') : '<div style="color:var(--text-dim);font-size:13px;">Aucune réponse enregistrée.</div>';
+
+    document.getElementById('detail-title').textContent = `DOSSIER — ${(cv.fullName||'').toUpperCase()}`;
+    document.getElementById('detail-body').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px;">
+        <div><div class="form-label">Prénom</div><div style="font-family:'Orbitron',monospace;font-size:15px;color:var(--cyan)">${cv.prenom||'—'}</div></div>
+        <div><div class="form-label">Nom</div><div style="font-family:'Orbitron',monospace;font-size:15px;color:var(--cyan)">${cv.nom||'—'}</div></div>
+        <div><div class="form-label">Téléphone</div><div style="font-family:'Share Tech Mono',monospace;font-size:13px;color:#00ff9d">${cv.tel||'—'}</div></div>
+        <div><div class="form-label">Poste Visé</div><div style="font-size:14px;">${cv.poste||'—'}</div></div>
+        <div><div class="form-label">Date Entretien</div><div style="font-size:13px;">${cv.date||'—'}</div></div>
+        <div><div class="form-label">Note</div><div class="stars-display">${starsHTML(cv.note)}</div></div>
+      </div>
+      <div class="divider"></div>
+      <div style="margin-bottom:18px;">
+        <div class="questions-title" style="font-family:'Orbitron',monospace;font-size:11px;font-weight:700;letter-spacing:3px;color:var(--cyan);text-transform:uppercase;display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid rgba(0,245,255,0.1);">
+          <span style="display:inline-block;width:3px;height:14px;background:var(--cyan);"></span> Réponses aux Questions
+        </div>
+        ${qaHTML}
+      </div>
+      ${cv.notes ? `<div class="notes-section" style="margin-bottom:16px;">
+        <div class="notes-title"><div class="notes-dot"></div> Notes Personnelles RH</div>
+        <div style="font-size:14px;line-height:1.6;color:#b0cdd8;">${cv.notes}</div>
+      </div>` : ''}
+      ${cv.aiText ? `<div class="ai-analysis">
+        <div class="ai-header"><div class="ai-dot"></div> ANALYSE J.A.R.V.I.S</div>
+        <div class="ai-text">${cv.aiText.replace(/\n/g,'<br>')}</div>
+      </div>` : ''}
+      <div class="verdict-block ${vc[cv.verdict]||'verdict-neutre'}" style="margin-top:14px;">
+        ▶ VERDICT : ${sl[cv.verdict]||'EN ATTENTE'} — Score: ${score}/100
+      </div>
+      <div style="display:flex;gap:12px;margin-top:20px;justify-content:flex-end;">
+        <button class="btn-primary btn-sm btn-danger" onclick="deleteCV(${cv.id})">Supprimer</button>
+        <button class="btn-primary btn-sm" onclick="closeModal('detailModal')">Fermer</button>
+      </div>`;
+    document.getElementById('detailModal').classList.add('active');
+  }
+
+  function deleteCV(id) {
+    if (!confirm('Supprimer ce dossier ?')) return;
+    cvData = cvData.filter(c=>c.id!==id);
+    localStorage.setItem('jarvis_cv_v2', JSON.stringify(cvData));
+    closeModal('detailModal');
+    renderAll();
+  }
+
+  document.querySelectorAll('.modal-overlay').forEach(el => {
+    el.addEventListener('click', e => { if(e.target===el) el.classList.remove('active'); });
+  });
+</script>
+</body>
+</html>
